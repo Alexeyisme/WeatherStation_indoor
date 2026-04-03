@@ -22,21 +22,7 @@ void DisplayManager::begin() {
     tft.fillScreen(TFT_BLACK);
     Serial.println("Screen cleared");
     
-    // Draw test pattern with different colors
-    tft.fillScreen(TFT_RED);
-    delay(1000);
-    tft.fillScreen(TFT_GREEN);
-    delay(1000);
-    tft.fillScreen(TFT_BLUE);
-    delay(1000);
     tft.fillScreen(TFT_BLACK);
-    
-    // Draw initial test pattern
-    tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    tft.setFreeFont(&FreeSans12pt7b);
-    tft.drawString("Weather Station", 10, 10);
-    tft.drawString("Initializing...", 10, 40);
-    tft.drawString("TFT Test OK!", 10, 70);
     
     isInitialized = true;
     Serial.println("TFT display initialized successfully");
@@ -139,6 +125,27 @@ void DisplayManager::showError(const String& message) {
     tft.drawString(message, 10, 80, 2);
 }
 
+void DisplayManager::showConfigPortalMessage() {
+    if (!isInitialized) return;
+
+    clearScreen();
+    tft.setFreeFont(&FreeSans12pt7b);
+    tft.setTextColor(TFT_YELLOW, TFT_BLACK);
+    tft.drawString("WiFi Setup", 10, 20);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.setFreeFont(&FreeSans9pt7b);
+    tft.drawString("Connect to WiFi:", 10, 60);
+    tft.setTextColor(TFT_CYAN, TFT_BLACK);
+    tft.drawString(WIFI_AP_SSID, 10, 85);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.drawString("Password:", 10, 115);
+    tft.setTextColor(TFT_CYAN, TFT_BLACK);
+    tft.drawString(WIFI_AP_PASSWORD, 10, 140);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.drawString("Then open any website", 10, 175);
+    tft.drawString("to configure.", 10, 200);
+}
+
 void DisplayManager::showStatus(const String& message) {
     if (!isInitialized) return;
     
@@ -160,7 +167,8 @@ bool DisplayManager::hasDataChanged(const DisplayData& newData) const {
             newData.humiOut != lastData.humiOut ||
             newData.press != lastData.press ||
             newData.batV != lastData.batV ||
-            newData.batP != lastData.batP);
+            newData.batP != lastData.batP ||
+            newData.timeString != lastData.timeString);
 }
 
 void DisplayManager::updateTimeOnly() {

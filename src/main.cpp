@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <esp_task_wdt.h>
 #include "config.h"
 #ifdef __has_include
     #if __has_include("secrets.h")
@@ -52,11 +53,14 @@ void setup()
   
   Serial.println("WeatherStation Indoor Starting...");
 
+  // Initialize display early so it can show the config portal message if WiFi is not set up
+  displayManager.begin();
+
   // Initialize enhanced web interface manager first so Preferences are available
   WebServer* webServer = new WebServer(80);
   webManager = new IoTWebUIManager(webServer, new Preferences(), "WeatherStation", "weatherconfig");
   webManager->begin();
-  
+
   // Register reset endpoint
   webServer->on(ENDPOINT_RESET, resetHandler);
 
@@ -103,14 +107,22 @@ void setup()
     Serial.println("Error setting up mDNS responder!");
   }
 
-  // Initialize display
-  displayManager.begin();
-
   // Initialize sensor
   sensorManager.begin();
 
   // Initialize BLE server
   bleManager.begin();
+
+  // Start hardware watchdog now that setup is complete.
+  // Registering here (not in setup) avoids WDT firing during the WiFi config portal,
+  // which can block for minutes waiting for user input.
+  esp_task_wdt_config_t wdt_config = {
+    .timeout_ms = 60000,
+    .idle_core_mask = 0,
+    .trigger_panic = true
+  };
+  esp_task_wdt_reconfigure(&wdt_config);
+  esp_task_wdt_add(NULL);
 
   systemReady = true;
   Serial.println("WeatherStation Indoor Ready!");
@@ -119,6 +131,8 @@ void setup()
 void loop()
 {
   if (!systemReady) return;
+
+  esp_task_wdt_reset();
 
   // Update all managers
   wifiManager.checkConnection();

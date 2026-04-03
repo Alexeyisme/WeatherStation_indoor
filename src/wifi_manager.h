@@ -20,7 +20,9 @@ class WeatherStationWiFiManager {
 private:
     WiFiManager wifiManager;
     bool isConnected;
-    
+    unsigned long lastReconnectAttempt = 0;
+    int reconnectFailCount = 0;
+
     void setupWiFiManager();
     void startConfigPortal();
     

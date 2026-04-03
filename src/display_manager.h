@@ -49,6 +49,7 @@ public:
     bool isReady() const { return isInitialized; }
     void showError(const String& message);
     void showStatus(const String& message);
+    void showConfigPortalMessage();
 };
 
 #endif // DISPLAY_MANAGER_H

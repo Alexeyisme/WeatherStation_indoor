@@ -17,13 +17,23 @@ void TimeManager::begin() {
 }
 
 void TimeManager::update() {
-    // ezTime handles updates automatically
-    // This method can be used for periodic time checks if needed
+    events(); // required for ezTime to advance its clock and process NTP
 }
 
 void TimeManager::waitForTimeSync() {
     Serial.println("Waiting for time sync...");
-    waitForSync();
+    // Feed the watchdog while waiting — NTP sync can take several seconds,
+    // and setup() has already consumed some of the 60s WDT budget (e.g. after the WiFi portal).
+    setInterval(60); // tell ezTime to sync every 60 minutes
+    unsigned long start = millis();
+    while (timeStatus() == timeNotSet) {
+        events();
+        if (millis() - start > 30000) {
+            Serial.println("Time sync timeout, continuing without sync");
+            return;
+        }
+        delay(100);
+    }
     Serial.println("Time synchronized successfully");
 }
 

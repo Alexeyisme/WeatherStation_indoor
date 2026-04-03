@@ -1,6 +1,7 @@
 #include "wifi_manager.h"
 // #include "web_server_manager.h" // Removed - using IoTWebUIManager instead
 #include "IoTWebUIManager.h"
+#include "display_manager.h"
 
 WeatherStationWiFiManager::WeatherStationWiFiManager() 
     : isConnected(false) {
@@ -97,13 +98,48 @@ bool WeatherStationWiFiManager::connectToWiFi() {
 }
 
 void WeatherStationWiFiManager::checkConnection() {
-    if (WiFi.status() != WL_CONNECTED) {
-        Serial.println("WiFi connection lost, attempting to reconnect...");
-        isConnected = false;
-        if (!connectToWiFi()) {
-            Serial.println("Reconnection failed, starting config portal");
-            startConfigPortalIfNeeded();
-        }
+    if (WiFi.status() == WL_CONNECTED) {
+        reconnectFailCount = 0;
+        isConnected = true;
+        return;
+    }
+
+    isConnected = false;
+
+    // Retry at most once every 30 seconds
+    unsigned long now = millis();
+    if (now - lastReconnectAttempt < 30000) {
+        return;
+    }
+    lastReconnectAttempt = now;
+
+    Serial.println("WiFi connection lost, attempting to reconnect...");
+
+    // After 20 consecutive failures (~10 minutes), reboot and let setup reconnect cleanly
+    if (reconnectFailCount >= 20) {
+        Serial.println("WiFi reconnection failed too many times, rebooting...");
+        ESP.restart();
+    }
+
+    WiFi.reconnect();
+
+    // Brief blocking wait — up to 5 seconds (10 x 500ms).
+    // NOTE: this blocks the main loop and therefore the watchdog reset for up to 5s per
+    // reconnect attempt. With the current 60s WDT timeout that is fine, but if the timeout
+    // is ever tightened, replace the delays with esp_task_wdt_reset() calls inside the loop.
+    int waited = 0;
+    while (WiFi.status() != WL_CONNECTED && waited < 10) {
+        delay(500);
+        waited++;
+    }
+
+    if (WiFi.status() == WL_CONNECTED) {
+        Serial.println("WiFi reconnected successfully!");
+        reconnectFailCount = 0;
+        isConnected = true;
+    } else {
+        reconnectFailCount++;
+        Serial.printf("Reconnection attempt %d failed\n", reconnectFailCount);
     }
 }
 
@@ -132,6 +168,9 @@ void WeatherStationWiFiManager::onConfigMode() {
     Serial.println("Entered WiFi config mode");
     Serial.print("AP IP address: ");
     Serial.println(WiFi.softAPIP());
+
+    extern DisplayManager displayManager;
+    displayManager.showConfigPortalMessage();
 }
 
 void WeatherStationWiFiManager::loadConfigFromStorage() {
